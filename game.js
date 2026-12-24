@@ -100,6 +100,10 @@ let state = {
   switchbackLeg: 0,
   switchbackSlope: 1, // +1 ascending right, -1 ascending left
 
+  // Resting Beam Loads (weight distribution)
+  loads: [],
+  loadSpawnTimer: 4.5,
+
   // Particles
   stars: [],
   dusts: [],
@@ -160,6 +164,8 @@ function resetGame() {
   state.dusts = [];
   state.shards = [];
   state.windLines = [];
+  state.loads = [];
+  state.loadSpawnTimer = 4.0;
   state.switchbackProgress = 0;
   state.switchbackLeg = 0;
   state.switchbackSlope = 1;
@@ -411,6 +417,41 @@ function update(dt) {
       state.dusts.splice(i, 1);
     }
   }
+
+  // Load Management: Spawn & simulate weighted loads on the beam
+  state.loadSpawnTimer -= dt;
+  if (state.loadSpawnTimer <= 0 && state.loads.length < 4) {
+    const loadTypes = [
+      { label: '1kg', weight: 0.45, size: 10, color: '#f3e5ab' }, // Light Gold
+      { label: '2kg', weight: 0.85, size: 13, color: '#adb5bd' }, // Medium Marble
+      { label: '3kg', weight: 1.35, size: 16, color: '#cd7f32' }, // Heavy Bronze
+    ];
+    const type = loadTypes[Math.floor(Math.random() * loadTypes.length)];
+    const offset = (Math.random() > 0.5 ? 1 : -1) * (0.28 + Math.random() * 0.45);
+    state.loads.push({
+      ...type,
+      offset,
+      vel: 0,
+    });
+    state.loadSpawnTimer = Math.max(3.2, 6.0 - state.tierIndex * 0.6);
+    playTone(320, 0.14, 'triangle', 0.05);
+  }
+
+  let loadTorque = 0;
+  for (let i = state.loads.length - 1; i >= 0; i--) {
+    const l = state.loads[i];
+    // Slide slightly according to beam angle
+    l.vel += Math.sin(state.beamAngle) * (1.2 / l.weight) * dt;
+    l.vel *= Math.pow(0.25, dt);
+    l.offset += l.vel * dt;
+    loadTorque += l.offset * l.weight * 0.65;
+    if (Math.abs(l.offset) > 0.96) {
+      // Load slid off the beam
+      state.loads.splice(i, 1);
+      playTone(190, 0.12, 'sine', 0.04);
+    }
+  }
+  state.beamVel += loadTorque * dt;
 
   // Switchback Navigation & Slope Bias
   const switchbackSpeed = 0.08 + state.tierIndex * 0.025;
@@ -781,6 +822,23 @@ function drawScaffoldAndCrystal() {
   ctx.roundRect(beamLen / 2 - 6, -22, 10, 24, 3);
   ctx.fill();
   ctx.stroke();
+
+  // Weighted Loads resting on the beam
+  for (const l of state.loads) {
+    const lx = l.offset * (beamLen * 0.44);
+    ctx.fillStyle = l.color;
+    ctx.strokeStyle = '#1b1b1b';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(lx - l.size / 2, -10 - l.size, l.size, l.size, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#111';
+    ctx.font = 'bold 8px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(l.label, lx, -10 - l.size / 2);
+  }
 
   // Crystal Cradle & Crystal
   const crystalX = state.crystalOffset * 110;

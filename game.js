@@ -60,6 +60,7 @@ const TIERS = [
   { name: 'LEVEL 2: MULTI-NODE CHALLENGE', minScore: 500, gustStrength: 0.35, dustRate: 0.014 },
   { name: 'LEVEL 3: STEEP SWITCHBACKS', minScore: 1500, gustStrength: 0.50, dustRate: 0.022 },
   { name: 'LEVEL 4: PLASTER EMERGENCY', minScore: 3000, gustStrength: 0.68, dustRate: 0.032 },
+  { name: 'LEVEL 5: ULTIMATE CHALLENGE', minScore: 5000, gustStrength: 0.82, dustRate: 0.042 },
 ];
 
 const MAX_TILT_RAD = (38 * Math.PI) / 180; // 38 degrees tipping point
@@ -192,7 +193,31 @@ function resetGame() {
   gameoverScreen.classList.add('hidden');
 }
 
+function triggerVictory() {
+  state.running = false;
+  playTone(523.25, 0.3, 'sine', 0.14);
+  playTone(659.25, 0.4, 'sine', 0.14);
+  playTone(783.99, 0.6, 'triangle', 0.16);
+
+  if (Math.floor(state.score) > state.bestScore) {
+    state.bestScore = Math.floor(state.score);
+    localStorage.setItem('fresco_best', state.bestScore);
+  }
+
+  document.getElementById('gameover-title').textContent = 'MISSION COMPLETE';
+  document.getElementById('gameover-reason').textContent = 'You mastered the Fresco Inclinometer and delivered the Celestial Crystal intact!';
+  finalScoreEl.textContent = Math.floor(state.score);
+  bestScoreEnd.textContent = state.bestScore;
+  finalTimeEl.textContent = `${state.elapsed.toFixed(1)}s`;
+
+  hud.classList.add('hidden');
+  beamControls.classList.add('hidden');
+  gameoverScreen.classList.remove('hidden');
+}
+
 function triggerGameOver() {
+  document.getElementById('gameover-title').textContent = 'CRYSTAL SHATTERED';
+  document.getElementById('gameover-reason').textContent = 'The payload tipped beyond recovery.';
   state.running = false;
   playTone(180, 0.5, 'sawtooth', 0.15);
   playTone(110, 0.7, 'triangle', 0.15);
@@ -580,6 +605,12 @@ function update(dt) {
   }
   gyroBar.style.width = `${((state.gyroMaxCooldown - state.gyroCooldown) / state.gyroMaxCooldown) * 100}%`;
 
+  // Check Final Mission Victory (Level 5 completed at 7500 points)
+  if (state.score >= 7500) {
+    triggerVictory();
+    return;
+  }
+
   // Check Tip-Over
   if (Math.abs(state.crystalAngle) >= MAX_TILT_RAD) {
     triggerGameOver();
@@ -810,7 +841,7 @@ function drawBackground() {
 function drawScaffoldAndCrystal() {
   const cx = canvas.width / 2;
   const cy = canvas.height * 0.65;
-  const beamLen = state.tierIndex >= 3 ? 230 : state.tierIndex >= 2 ? 245 : 300;
+  const beamLen = state.tierIndex >= 4 ? 215 : state.tierIndex >= 3 ? 230 : state.tierIndex >= 2 ? 245 : 300;
 
   // Suspension Ropes from Dome
   ctx.save();

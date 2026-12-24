@@ -384,17 +384,28 @@ function update(dt) {
 }
 
 // Rendering
-function drawBackground() {
-  const w = canvas.width;
-  const h = canvas.height;
-
+function drawNebulaAndCosmos(w, h, t) {
   // Deep Space Gradient
-  const grad = ctx.createRadialGradient(w / 2, h * 0.35, 40, w / 2, h * 0.5, Math.max(w, h) * 0.8);
-  grad.addColorStop(0, '#14213d');
-  grad.addColorStop(0.55, '#0b1120');
-  grad.addColorStop(1, '#050811');
+  const grad = ctx.createRadialGradient(w / 2, h * 0.25, 30, w / 2, h * 0.55, Math.max(w, h) * 0.85);
+  grad.addColorStop(0, '#1b2a4a');
+  grad.addColorStop(0.45, '#0d1526');
+  grad.addColorStop(1, '#04070e');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
+
+  // Volumetric Nebula Clouds
+  const nebulae = [
+    { x: w * 0.28 + Math.sin(t * 0.12) * 20, y: h * 0.3, r: w * 0.32, color: 'rgba(158, 71, 54, 0.10)' },
+    { x: w * 0.72 + Math.cos(t * 0.1) * 25, y: h * 0.38, r: w * 0.36, color: 'rgba(76, 201, 240, 0.08)' },
+    { x: w * 0.5, y: h * 0.18, r: w * 0.25, color: 'rgba(212, 175, 55, 0.07)' },
+  ];
+  for (const n of nebulae) {
+    const nGrad = ctx.createRadialGradient(n.x, n.y, 10, n.x, n.y, n.r);
+    nGrad.addColorStop(0, n.color);
+    nGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = nGrad;
+    ctx.fillRect(0, 0, w, h);
+  }
 
   // Stars
   for (const s of state.stars) {
@@ -403,30 +414,140 @@ function drawBackground() {
     ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
     ctx.fill();
   }
+}
 
-  // Renaissance Dome Arches (Foreground Frame)
+function drawRenaissanceArchitecture(w, h, t) {
+  const cx = w / 2;
+  const domeRadius = Math.min(w, h) * 0.62;
+  const domeCenterY = h * 0.78;
+
   ctx.save();
-  ctx.strokeStyle = 'rgba(212, 175, 55, 0.25)';
-  ctx.lineWidth = 3;
 
-  // Outer Dome Arch
+  // Flanking Ancient Stone Columns
+  const colWidth = 38;
+  const colPositions = [w * 0.09, w * 0.91 - colWidth];
+  for (const colX of colPositions) {
+    const colGrad = ctx.createLinearGradient(colX, 0, colX + colWidth, 0);
+    colGrad.addColorStop(0, 'rgba(42, 36, 30, 0.7)');
+    colGrad.addColorStop(0.5, 'rgba(92, 78, 62, 0.65)');
+    colGrad.addColorStop(1, 'rgba(30, 26, 22, 0.75)');
+    ctx.fillStyle = colGrad;
+    ctx.fillRect(colX, h * 0.18, colWidth, h * 0.82);
+
+    // Column Fluting
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.18)';
+    ctx.lineWidth = 1;
+    for (let f = 1; f <= 3; f++) {
+      const fx = colX + (colWidth / 4) * f;
+      ctx.beginPath();
+      ctx.moveTo(fx, h * 0.2);
+      ctx.lineTo(fx, h);
+      ctx.stroke();
+    }
+
+    // Corinthian Capital
+    ctx.fillStyle = 'rgba(212, 175, 55, 0.35)';
+    ctx.fillRect(colX - 6, h * 0.17, colWidth + 12, 14);
+  }
+
+  // Plaster Mosaic Band along the Dome Drum
+  ctx.strokeStyle = 'rgba(158, 71, 54, 0.35)';
+  ctx.lineWidth = 18;
   ctx.beginPath();
-  ctx.arc(w / 2, h * 0.78, Math.min(w, h) * 0.62, Math.PI * 1.08, Math.PI * 1.92);
+  ctx.arc(cx, domeCenterY, domeRadius * 0.92, Math.PI * 1.08, Math.PI * 1.92);
   ctx.stroke();
 
-  // Inner Fresco Ribbing
-  ctx.strokeStyle = 'rgba(158, 71, 54, 0.28)';
+  // Geometric Mosaic Tiles
+  const tileCount = 24;
+  for (let i = 0; i <= tileCount; i++) {
+    const ang = Math.PI * 1.08 + (Math.PI * 0.84 * i) / tileCount;
+    const tx = cx + Math.cos(ang) * (domeRadius * 0.92);
+    const ty = domeCenterY + Math.sin(ang) * (domeRadius * 0.92);
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(212, 175, 55, 0.45)' : 'rgba(245, 235, 214, 0.3)';
+    ctx.beginPath();
+    ctx.arc(tx, ty, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Outer Dome Arch & Ribs
+  ctx.strokeStyle = 'rgba(212, 175, 55, 0.35)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(cx, domeCenterY, domeRadius, Math.PI * 1.06, Math.PI * 1.94);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(212, 175, 55, 0.18)';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.arc(w / 2, h * 0.78, Math.min(w, h) * 0.54, Math.PI * 1.1, Math.PI * 1.9);
+  ctx.arc(cx, domeCenterY, domeRadius * 0.82, Math.PI * 1.1, Math.PI * 1.9);
   ctx.stroke();
 
-  // Oculus Ring at Top
-  ctx.strokeStyle = 'rgba(212, 175, 55, 0.35)';
+  // Oculus & Volumetric Celestial Light Beam
+  const oculusY = h * 0.12;
+  const beamGrad = ctx.createLinearGradient(cx, oculusY, cx, h * 0.75);
+  beamGrad.addColorStop(0, 'rgba(243, 229, 171, 0.14)');
+  beamGrad.addColorStop(0.6, 'rgba(76, 201, 240, 0.04)');
+  beamGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = beamGrad;
   ctx.beginPath();
-  ctx.ellipse(w / 2, h * 0.12, 90, 22, 0, 0, Math.PI * 2);
+  ctx.moveTo(cx - 85, oculusY);
+  ctx.lineTo(cx + 85, oculusY);
+  ctx.lineTo(cx + 240, h * 0.78);
+  ctx.lineTo(cx - 240, h * 0.78);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(212, 175, 55, 0.5)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.ellipse(cx, oculusY, 90, 22, 0, 0, Math.PI * 2);
   ctx.stroke();
+
+  // Floating Background Scaffold Platforms
+  const platforms = [
+    { x: w * 0.19, y: h * 0.44 + Math.sin(t * 1.1) * 7, pw: 95 },
+    { x: w * 0.81, y: h * 0.40 + Math.cos(t * 0.9) * 8, pw: 105 },
+    { x: w * 0.24, y: h * 0.76 + Math.cos(t * 1.3) * 5, pw: 75 },
+    { x: w * 0.76, y: h * 0.74 + Math.sin(t * 1.2) * 6, pw: 80 },
+  ];
+
+  for (const p of platforms) {
+    // Support chains
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.22)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(p.x - p.pw * 0.38, p.y);
+    ctx.lineTo(p.x - p.pw * 0.38, p.y - 120);
+    ctx.moveTo(p.x + p.pw * 0.38, p.y);
+    ctx.lineTo(p.x + p.pw * 0.38, p.y - 120);
+    ctx.stroke();
+
+    // Platform deck
+    ctx.fillStyle = 'rgba(82, 50, 32, 0.75)';
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(p.x - p.pw / 2, p.y, p.pw, 10, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    // Small glowing lantern on platform
+    ctx.fillStyle = 'rgba(243, 229, 171, 0.8)';
+    ctx.beginPath();
+    ctx.arc(p.x, p.y - 5, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   ctx.restore();
+}
+
+function drawBackground() {
+  const w = canvas.width;
+  const h = canvas.height;
+  const t = performance.now() / 1000;
+
+  drawNebulaAndCosmos(w, h, t);
+  drawRenaissanceArchitecture(w, h, t);
 }
 
 function drawScaffoldAndCrystal() {

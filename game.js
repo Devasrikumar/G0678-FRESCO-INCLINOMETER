@@ -56,7 +56,7 @@ function playTone(freq, duration, type = 'sine', vol = 0.1) {
 
 // Game State
 const TIERS = [
-  { name: 'TIER I: THE NAVE', minScore: 0, gustStrength: 0.22, dustRate: 0.008 },
+  { name: 'LEVEL 1: GUIDED TRAINING', minScore: 0, gustStrength: 0.08, dustRate: 0.002 },
   { name: 'TIER II: THE DRUM', minScore: 500, gustStrength: 0.35, dustRate: 0.014 },
   { name: 'TIER III: THE LANTERN', minScore: 1500, gustStrength: 0.50, dustRate: 0.022 },
   { name: 'TIER IV: THE OCULUS', minScore: 3000, gustStrength: 0.68, dustRate: 0.032 },
@@ -355,18 +355,22 @@ function update(dt) {
   }
   const tier = TIERS[state.tierIndex];
 
-  // Drying Lime Plaster Challenge (faster countdown in higher tiers)
-  state.dryingSwitchTimer -= dt;
-  if (state.dryingSwitchTimer <= 0) {
-    state.dryingSection = (state.dryingSection + 1) % 3;
-    const baseTime = Math.max(3.2, 7.5 - state.tierIndex * 1.1);
-    state.dryingSwitchTimer = baseTime + Math.random() * 1.2;
-  }
-  for (let i = 0; i < 3; i++) {
-    if (i === state.dryingSection) {
-      state.plasterDryness[i] = Math.min(1, state.plasterDryness[i] + (0.09 + state.tierIndex * 0.02) * dt);
-    } else {
-      state.plasterDryness[i] = Math.max(0, state.plasterDryness[i] - 0.04 * dt);
+  // Drying Lime Plaster Challenge (paused in Level 1 Guided Training)
+  if (state.tierIndex === 0) {
+    state.plasterDryness = [0, 0, 0];
+  } else {
+    state.dryingSwitchTimer -= dt;
+    if (state.dryingSwitchTimer <= 0) {
+      state.dryingSection = (state.dryingSection + 1) % 3;
+      const baseTime = Math.max(3.2, 7.5 - state.tierIndex * 1.1);
+      state.dryingSwitchTimer = baseTime + Math.random() * 1.2;
+    }
+    for (let i = 0; i < 3; i++) {
+      if (i === state.dryingSection) {
+        state.plasterDryness[i] = Math.min(1, state.plasterDryness[i] + (0.09 + state.tierIndex * 0.02) * dt);
+      } else {
+        state.plasterDryness[i] = Math.max(0, state.plasterDryness[i] - 0.04 * dt);
+      }
     }
   }
   if (state.gyroActiveTimer > 0) {
@@ -562,8 +566,13 @@ function update(dt) {
   scoreDisplay.textContent = Math.floor(state.score);
   multDisplay.textContent = `×${mult.toFixed(1)}`;
   const sectionNames = ['LEFT', 'CENTER', 'RIGHT'];
-  plasterTimerEl.textContent = `PLASTER [${sectionNames[state.dryingSection]}]: ${Math.max(0, state.dryingSwitchTimer).toFixed(1)}s`;
-  plasterTimerEl.classList.toggle('urgent', state.dryingSwitchTimer < 2.2);
+  if (state.tierIndex === 0) {
+    plasterTimerEl.textContent = 'TRAINING MODE — NO TIME PRESSURE';
+    plasterTimerEl.classList.remove('urgent');
+  } else {
+    plasterTimerEl.textContent = `PLASTER [${sectionNames[state.dryingSection]}]: ${Math.max(0, state.dryingSwitchTimer).toFixed(1)}s`;
+    plasterTimerEl.classList.toggle('urgent', state.dryingSwitchTimer < 2.2);
+  }
   gyroBar.style.width = `${((state.gyroMaxCooldown - state.gyroCooldown) / state.gyroMaxCooldown) * 100}%`;
 
   // Check Tip-Over
@@ -1054,6 +1063,22 @@ function loop(now) {
   drawBackground();
   drawScaffoldAndCrystal();
   drawParticles();
+
+  // Level 1 Guided Balance Training Hint Banner
+  if (state.running && state.tierIndex === 0) {
+    const hints = [
+      'Use A/D, ←/→, or drag to tilt the inclinometer beam',
+      'Keep the crystal centered inside the green mosaic zone',
+      'Press SPACE anytime for a Gyro Stabilizer pulse',
+    ];
+    const hint = hints[Math.floor(state.elapsed / 4.5) % hints.length];
+    ctx.save();
+    ctx.font = 'italic 14px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(243, 229, 171, 0.9)';
+    ctx.fillText(hint, canvas.width / 2, canvas.height - 78);
+    ctx.restore();
+  }
 
   requestAnimationFrame(loop);
 }

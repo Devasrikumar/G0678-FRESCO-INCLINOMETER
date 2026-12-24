@@ -104,6 +104,11 @@ let state = {
   activeNode: 1, // 0=Left, 1=Center, 2=Right
   nodeAngles: [0, 0, 0],
 
+  // Drying Lime Plaster per scaffold section (0 = wet/easy, 1 = dry/stiff)
+  plasterDryness: [0, 0, 0],
+  dryingSection: 0,
+  dryingSwitchTimer: 7.0,
+
   // Resting Beam Loads (weight distribution)
   loads: [],
   loadSpawnTimer: 4.5,
@@ -172,6 +177,9 @@ function resetGame() {
   state.loadSpawnTimer = 4.0;
   state.activeNode = 1;
   state.nodeAngles = [0, 0, 0];
+  state.plasterDryness = [0, 0, 0];
+  state.dryingSection = 0;
+  state.dryingSwitchTimer = 7.0;
   state.switchbackProgress = 0;
   state.switchbackLeg = 0;
   state.switchbackSlope = 1;
@@ -345,8 +353,27 @@ function update(dt) {
   }
   const tier = TIERS[state.tierIndex];
 
+  // Drying Lime Plaster Challenge
+  state.dryingSwitchTimer -= dt;
+  if (state.dryingSwitchTimer <= 0) {
+    state.dryingSection = (state.dryingSection + 1) % 3;
+    state.dryingSwitchTimer = 6.5 + Math.random() * 2.5;
+  }
+  for (let i = 0; i < 3; i++) {
+    if (i === state.dryingSection) {
+      state.plasterDryness[i] = Math.min(1, state.plasterDryness[i] + (0.09 + state.tierIndex * 0.02) * dt);
+    } else {
+      state.plasterDryness[i] = Math.max(0, state.plasterDryness[i] - 0.04 * dt);
+    }
+  }
+  if (state.gyroActiveTimer > 0) {
+    // Gyro mist refreshes plaster slightly
+    state.plasterDryness[state.activeNode] = Math.max(0, state.plasterDryness[state.activeNode] - 0.35 * dt);
+  }
+
   // Player Torque on Beam & Active Inclinometer Node (Keyboard + Mouse/Pointer)
-  const torque = 2.6;
+  const drynessPenalty = 1 - state.plasterDryness[state.activeNode] * 0.6;
+  const torque = 2.6 * drynessPenalty;
   let inputDir = 0;
   if (state.leftPressed) inputDir -= 1;
   if (state.rightPressed) inputDir += 1;
@@ -849,12 +876,22 @@ function drawScaffoldAndCrystal() {
   ctx.fill();
   ctx.stroke();
 
-  // Connected Inclinometer Nodes (Left [1], Center [2], Right [3])
+  // Connected Inclinometer Nodes (Left [1], Center [2], Right [3]) with Drying Lime Plaster
   const nodeXs = [-beamLen * 0.32, 0, beamLen * 0.32];
   for (let i = 0; i < 3; i++) {
     const nx = nodeXs[i];
     const isActive = i === state.activeNode;
     const ny = state.nodeAngles[i] * 26;
+    const dry = state.plasterDryness[i];
+
+    // Drying plaster crust overlay on beam section
+    if (dry > 0.05) {
+      ctx.fillStyle = `rgba(235, 228, 214, ${dry * 0.72})`;
+      ctx.beginPath();
+      ctx.roundRect(nx - 38, -10, 76, 20, 4);
+      ctx.fill();
+    }
+
     // Linkage bar
     if (i < 2) {
       const nextNy = state.nodeAngles[i + 1] * 26;

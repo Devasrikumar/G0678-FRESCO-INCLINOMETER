@@ -59,7 +59,7 @@ const TIERS = [
   { name: 'LEVEL 1: GUIDED TRAINING', minScore: 0, gustStrength: 0.08, dustRate: 0.002 },
   { name: 'LEVEL 2: MULTI-NODE CHALLENGE', minScore: 500, gustStrength: 0.35, dustRate: 0.014 },
   { name: 'LEVEL 3: STEEP SWITCHBACKS', minScore: 1500, gustStrength: 0.50, dustRate: 0.022 },
-  { name: 'TIER IV: THE OCULUS', minScore: 3000, gustStrength: 0.68, dustRate: 0.032 },
+  { name: 'LEVEL 4: PLASTER EMERGENCY', minScore: 3000, gustStrength: 0.68, dustRate: 0.032 },
 ];
 
 const MAX_TILT_RAD = (38 * Math.PI) / 180; // 38 degrees tipping point
@@ -367,7 +367,8 @@ function update(dt) {
     }
     for (let i = 0; i < 3; i++) {
       if (i === state.dryingSection) {
-        state.plasterDryness[i] = Math.min(1, state.plasterDryness[i] + (0.09 + state.tierIndex * 0.02) * dt);
+        const dryRate = state.tierIndex >= 3 ? 0.22 : 0.09 + state.tierIndex * 0.02;
+        state.plasterDryness[i] = Math.min(1, state.plasterDryness[i] + dryRate * dt);
       } else {
         state.plasterDryness[i] = Math.max(0, state.plasterDryness[i] - 0.04 * dt);
       }
@@ -379,7 +380,8 @@ function update(dt) {
   }
 
   // Player Torque on Beam & Active Inclinometer Node (Keyboard + Mouse/Pointer)
-  const drynessPenalty = 1 - state.plasterDryness[state.activeNode] * 0.6;
+  const activeDry = state.plasterDryness[state.activeNode];
+  const drynessPenalty = activeDry >= 0.98 ? 0.12 : 1 - activeDry * 0.6;
   const torque = 2.6 * drynessPenalty;
   let inputDir = 0;
   if (state.leftPressed) inputDir -= 1;
@@ -930,7 +932,7 @@ function drawScaffoldAndCrystal() {
       ctx.lineTo(nodeXs[i + 1], 16 + nextNy);
       ctx.stroke();
     }
-    ctx.fillStyle = isActive ? '#4cc9f0' : '#d4af37';
+    ctx.fillStyle = dry >= 0.98 ? '#ff4d6d' : isActive ? '#4cc9f0' : '#d4af37';
     ctx.strokeStyle = isActive ? '#ffffff' : '#3d2214';
     ctx.lineWidth = isActive ? 2 : 1.2;
     ctx.beginPath();
@@ -1067,8 +1069,8 @@ function loop(now) {
   drawScaffoldAndCrystal();
   drawParticles();
 
-  // Level 1 & Level 2 Guided Hint Banners
-  if (state.running && state.tierIndex <= 1) {
+  // Level 1, Level 2 & Level 4 Guided Hint Banners
+  if (state.running && (state.tierIndex <= 1 || state.tierIndex === 3)) {
     const hints =
       state.tierIndex === 0
         ? [
@@ -1076,10 +1078,14 @@ function loop(now) {
             'Keep the crystal centered inside the green mosaic zone',
             'Press SPACE anytime for a Gyro Stabilizer pulse',
           ]
-        : [
-            'Press 1 / 2 / 3 (or Q / E) to switch connected nodes',
-            'Adjust nodes before their lime plaster dries out!',
-          ];
+        : state.tierIndex === 1
+          ? [
+              'Press 1 / 2 / 3 (or Q / E) to switch connected nodes',
+              'Adjust nodes before their lime plaster dries out!',
+            ]
+          : [
+              'PLASTER EMERGENCY: Reposition to a wet node quickly [1 / 2 / 3]!',
+            ];
     const hint = hints[Math.floor(state.elapsed / 4.5) % hints.length];
     ctx.save();
     ctx.font = 'italic 14px Georgia, serif';

@@ -57,7 +57,7 @@ function playTone(freq, duration, type = 'sine', vol = 0.1) {
 // Game State
 const TIERS = [
   { name: 'LEVEL 1: GUIDED TRAINING', minScore: 0, gustStrength: 0.08, dustRate: 0.002 },
-  { name: 'TIER II: THE DRUM', minScore: 500, gustStrength: 0.35, dustRate: 0.014 },
+  { name: 'LEVEL 2: MULTI-NODE CHALLENGE', minScore: 500, gustStrength: 0.35, dustRate: 0.014 },
   { name: 'TIER III: THE LANTERN', minScore: 1500, gustStrength: 0.50, dustRate: 0.022 },
   { name: 'TIER IV: THE OCULUS', minScore: 3000, gustStrength: 0.68, dustRate: 0.032 },
 ];
@@ -1064,13 +1064,19 @@ function loop(now) {
   drawScaffoldAndCrystal();
   drawParticles();
 
-  // Level 1 Guided Balance Training Hint Banner
-  if (state.running && state.tierIndex === 0) {
-    const hints = [
-      'Use A/D, ←/→, or drag to tilt the inclinometer beam',
-      'Keep the crystal centered inside the green mosaic zone',
-      'Press SPACE anytime for a Gyro Stabilizer pulse',
-    ];
+  // Level 1 & Level 2 Guided Hint Banners
+  if (state.running && state.tierIndex <= 1) {
+    const hints =
+      state.tierIndex === 0
+        ? [
+            'Use A/D, ←/→, or drag to tilt the inclinometer beam',
+            'Keep the crystal centered inside the green mosaic zone',
+            'Press SPACE anytime for a Gyro Stabilizer pulse',
+          ]
+        : [
+            'Press 1 / 2 / 3 (or Q / E) to switch connected nodes',
+            'Adjust nodes before their lime plaster dries out!',
+          ];
     const hint = hints[Math.floor(state.elapsed / 4.5) % hints.length];
     ctx.save();
     ctx.font = 'italic 14px Georgia, serif';

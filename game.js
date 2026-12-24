@@ -100,6 +100,10 @@ let state = {
   switchbackLeg: 0,
   switchbackSlope: 1, // +1 ascending right, -1 ascending left
 
+  // Multiple Inclinometer Nodes (Left, Center, Right)
+  activeNode: 1, // 0=Left, 1=Center, 2=Right
+  nodeAngles: [0, 0, 0],
+
   // Resting Beam Loads (weight distribution)
   loads: [],
   loadSpawnTimer: 4.5,
@@ -166,6 +170,8 @@ function resetGame() {
   state.windLines = [];
   state.loads = [];
   state.loadSpawnTimer = 4.0;
+  state.activeNode = 1;
+  state.nodeAngles = [0, 0, 0];
   state.switchbackProgress = 0;
   state.switchbackLeg = 0;
   state.switchbackSlope = 1;
@@ -223,6 +229,11 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     activateGyro();
   }
+  if (e.code === 'Digit1') state.activeNode = 0;
+  if (e.code === 'Digit2') state.activeNode = 1;
+  if (e.code === 'Digit3') state.activeNode = 2;
+  if (e.code === 'KeyQ') state.activeNode = (state.activeNode + 2) % 3;
+  if (e.code === 'KeyE') state.activeNode = (state.activeNode + 1) % 3;
   if (e.code === 'KeyM') {
     toggleMute();
   }
@@ -334,15 +345,30 @@ function update(dt) {
   }
   const tier = TIERS[state.tierIndex];
 
-  // Player Torque on Beam (Keyboard + Mouse/Pointer)
+  // Player Torque on Beam & Active Inclinometer Node (Keyboard + Mouse/Pointer)
   const torque = 2.6;
-  if (state.leftPressed) state.beamVel -= torque * dt;
-  if (state.rightPressed) state.beamVel += torque * dt;
+  let inputDir = 0;
+  if (state.leftPressed) inputDir -= 1;
+  if (state.rightPressed) inputDir += 1;
+  if (inputDir !== 0) {
+    state.beamVel += inputDir * torque * dt;
+    state.nodeAngles[state.activeNode] = Math.max(
+      -0.25,
+      Math.min(0.25, state.nodeAngles[state.activeNode] + inputDir * 0.45 * dt)
+    );
+  }
   if (state.pointerDown) {
     const normX = (state.pointerX - canvas.width / 2) / (canvas.width * 0.35);
     const clamped = Math.max(-1, Math.min(1, normX));
     state.beamVel += clamped * torque * 1.15 * dt;
   }
+
+  // Softly couple neighboring nodes together across the structure
+  state.nodeAngles[0] *= Math.pow(0.85, dt);
+  state.nodeAngles[1] *= Math.pow(0.85, dt);
+  state.nodeAngles[2] *= Math.pow(0.85, dt);
+  const nodeDiff = state.nodeAngles[2] - state.nodeAngles[0];
+  state.beamVel += nodeDiff * 0.55 * dt;
 
   // Beam damping & spring return
   state.beamVel *= Math.pow(0.18, dt);
@@ -822,6 +848,31 @@ function drawScaffoldAndCrystal() {
   ctx.roundRect(beamLen / 2 - 6, -22, 10, 24, 3);
   ctx.fill();
   ctx.stroke();
+
+  // Connected Inclinometer Nodes (Left [1], Center [2], Right [3])
+  const nodeXs = [-beamLen * 0.32, 0, beamLen * 0.32];
+  for (let i = 0; i < 3; i++) {
+    const nx = nodeXs[i];
+    const isActive = i === state.activeNode;
+    const ny = state.nodeAngles[i] * 26;
+    // Linkage bar
+    if (i < 2) {
+      const nextNy = state.nodeAngles[i + 1] * 26;
+      ctx.strokeStyle = 'rgba(243, 229, 171, 0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(nx, 16 + ny);
+      ctx.lineTo(nodeXs[i + 1], 16 + nextNy);
+      ctx.stroke();
+    }
+    ctx.fillStyle = isActive ? '#4cc9f0' : '#d4af37';
+    ctx.strokeStyle = isActive ? '#ffffff' : '#3d2214';
+    ctx.lineWidth = isActive ? 2 : 1.2;
+    ctx.beginPath();
+    ctx.arc(nx, 16 + ny, isActive ? 6.5 : 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
 
   // Weighted Loads resting on the beam
   for (const l of state.loads) {

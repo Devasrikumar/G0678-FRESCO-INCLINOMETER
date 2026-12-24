@@ -12,6 +12,7 @@ const startScreen = document.getElementById('start-screen');
 const gameoverScreen = document.getElementById('gameover-screen');
 const startBtn = document.getElementById('start-btn');
 const restartBtn = document.getElementById('restart-btn');
+const menuBtn = document.getElementById('menu-btn');
 const muteBtn = document.getElementById('mute-btn');
 
 const tiltDisplay = document.getElementById('tilt-display');
@@ -343,6 +344,14 @@ startBtn.addEventListener('click', () => {
 restartBtn.addEventListener('click', () => {
   initAudio();
   resetGame();
+});
+menuBtn.addEventListener('click', () => {
+  state.running = false;
+  hud.classList.add('hidden');
+  beamControls.classList.add('hidden');
+  gameoverScreen.classList.add('hidden');
+  bestScoreStart.textContent = state.bestScore;
+  startScreen.classList.remove('hidden');
 });
 
 // Physics & Update

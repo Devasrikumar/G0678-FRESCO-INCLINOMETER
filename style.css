@@ -347,6 +347,32 @@ kbd {
   color: var(--parchment);
 }
 
+.btn-row {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.secondary-btn {
+  background: transparent;
+  color: var(--gold-light);
+  border: 1px solid var(--gold);
+  border-radius: 6px;
+  padding: 14px 24px;
+  font-family: 'Georgia', serif;
+  font-size: 14px;
+  font-weight: bold;
+  letter-spacing: 2px;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.15s;
+}
+
+.secondary-btn:hover {
+  background: rgba(212, 175, 55, 0.2);
+  transform: translateY(-2px);
+}
+
 .primary-btn {
   background: linear-gradient(135deg, #d4af37, #aa8220);
   color: #0b101d;

@@ -237,6 +237,14 @@ window.addEventListener('pointerup', () => {
   state.rightPressed = false;
 });
 
+canvas.addEventListener('wheel', (e) => {
+  if (!state.running) return;
+  e.preventDefault();
+  const step = e.deltaY > 0 ? 0.035 : -0.035;
+  state.beamAngle = Math.max(-0.55, Math.min(0.55, state.beamAngle + step));
+  state.beamVel *= 0.6;
+}, { passive: false });
+
 function bindBeamButton(btn, side) {
   btn.addEventListener('pointerdown', (e) => {
     e.stopPropagation();

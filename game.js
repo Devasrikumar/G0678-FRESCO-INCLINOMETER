@@ -17,6 +17,8 @@ const muteBtn = document.getElementById('mute-btn');
 const tiltDisplay = document.getElementById('tilt-display');
 const tiltBar = document.getElementById('tilt-bar');
 const balanceStatus = document.getElementById('balance-status');
+const beamAngleDisplay = document.getElementById('beam-angle-display');
+const progressBar = document.getElementById('progress-bar');
 const tierDisplay = document.getElementById('tier-display');
 const scoreDisplay = document.getElementById('score-display');
 const multDisplay = document.getElementById('mult-display');
@@ -577,6 +579,9 @@ function update(dt) {
   // Update HUD
   const deg = ((state.crystalAngle * 180) / Math.PI).toFixed(1);
   tiltDisplay.textContent = `${deg}°`;
+  const beamDeg = ((state.beamAngle * 180) / Math.PI).toFixed(1);
+  beamAngleDisplay.textContent = `BEAM: ${beamDeg}°`;
+  progressBar.style.width = `${Math.min(100, (state.score / 7500) * 100)}%`;
   const pct = Math.min(100, tiltRatio * 100);
   tiltBar.style.width = `${pct}%`;
   tiltBar.style.backgroundColor =

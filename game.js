@@ -95,6 +95,11 @@ let state = {
   gustTimer: 3.0,
   gustDuration: 0,
 
+  // Switchback Path Progress
+  switchbackProgress: 0,
+  switchbackLeg: 0,
+  switchbackSlope: 1, // +1 ascending right, -1 ascending left
+
   // Particles
   stars: [],
   dusts: [],
@@ -155,6 +160,9 @@ function resetGame() {
   state.dusts = [];
   state.shards = [];
   state.windLines = [];
+  state.switchbackProgress = 0;
+  state.switchbackLeg = 0;
+  state.switchbackSlope = 1;
 
   hud.classList.remove('hidden');
   beamControls.classList.remove('hidden');
@@ -404,12 +412,23 @@ function update(dt) {
     }
   }
 
+  // Switchback Navigation & Slope Bias
+  const switchbackSpeed = 0.08 + state.tierIndex * 0.025;
+  state.switchbackProgress += switchbackSpeed * dt;
+  const newLeg = Math.floor(state.switchbackProgress);
+  if (newLeg !== state.switchbackLeg) {
+    state.switchbackLeg = newLeg;
+    state.switchbackSlope = newLeg % 2 === 0 ? 1 : -1;
+    playTone(440, 0.16, 'triangle', 0.06);
+  }
+  const slopeBias = state.switchbackSlope * (0.14 + state.tierIndex * 0.04);
+
   // Crystal Inverted Pendulum + Beam Coupling Physics
   const gravityPull = 2.1 * Math.sin(state.crystalAngle);
   const beamCoupling = -3.4 * Math.sin(state.beamAngle);
   const offsetTorque = state.crystalOffset * 1.1;
 
-  state.crystalVel += (gravityPull + beamCoupling + activeGust + offsetTorque) * dt;
+  state.crystalVel += (gravityPull + beamCoupling + activeGust + offsetTorque + slopeBias) * dt;
   state.crystalVel *= Math.pow(0.65, dt); // subtle air/brass damping
   state.crystalAngle += state.crystalVel * dt;
 
@@ -601,6 +620,59 @@ function drawRenaissanceArchitecture(w, h, t) {
   ctx.restore();
 }
 
+function drawSwitchbackPaths(w, h) {
+  const cx = w / 2;
+  const span = Math.min(w * 0.36, 260);
+  const baseY = h * 0.84;
+  const stepY = 85;
+  const legs = 4;
+
+  ctx.save();
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  const activeLeg = state.switchbackLeg % legs;
+  const legFrac = state.switchbackProgress - Math.floor(state.switchbackProgress);
+
+  for (let i = 0; i < legs; i++) {
+    const startX = i % 2 === 0 ? cx - span : cx + span;
+    const endX = i % 2 === 0 ? cx + span : cx - span;
+    const y1 = baseY - i * stepY;
+    const y2 = y1 - stepY;
+    const isActive = i === activeLeg;
+
+    ctx.strokeStyle = isActive ? 'rgba(212, 175, 55, 0.65)' : 'rgba(158, 71, 54, 0.25)';
+    ctx.setLineDash(isActive ? [] : [8, 8]);
+    ctx.beginPath();
+    ctx.moveTo(startX, y1);
+    ctx.lineTo(endX, y2);
+    ctx.stroke();
+
+    // Hairpin turn marker
+    ctx.setLineDash([]);
+    ctx.fillStyle = isActive ? '#f3e5ab' : 'rgba(212, 175, 55, 0.35)';
+    ctx.beginPath();
+    ctx.arc(endX, y2, isActive ? 5 : 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Travelling brass carriage marker on active switchback leg
+    if (isActive) {
+      const px = startX + (endX - startX) * legFrac;
+      const py = y1 + (y2 - y1) * legFrac;
+      ctx.fillStyle = '#4cc9f0';
+      ctx.shadowColor = '#4cc9f0';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(px, py, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+  }
+
+  ctx.restore();
+}
+
 function drawBackground() {
   const w = canvas.width;
   const h = canvas.height;
@@ -608,6 +680,7 @@ function drawBackground() {
 
   drawNebulaAndCosmos(w, h, t);
   drawRenaissanceArchitecture(w, h, t);
+  drawSwitchbackPaths(w, h);
 }
 
 function drawScaffoldAndCrystal() {

@@ -144,6 +144,40 @@ canvas {
   background: rgba(212, 175, 55, 0.3);
 }
 
+/* On-screen Beam Controls */
+#beam-controls {
+  position: absolute;
+  bottom: 22px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  padding: 0 28px;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.beam-btn {
+  pointer-events: auto;
+  background: rgba(12, 18, 34, 0.72);
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  color: var(--gold-light);
+  font-family: 'Georgia', serif;
+  font-size: 14px;
+  letter-spacing: 2px;
+  padding: 12px 22px;
+  border-radius: 8px;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+  transition: background 0.15s, transform 0.1s;
+}
+
+.beam-btn:hover,
+.beam-btn:active {
+  background: rgba(212, 175, 55, 0.28);
+  transform: scale(0.97);
+}
+
 /* Overlays */
 .overlay {
   position: absolute;

@@ -5,6 +5,9 @@ const ctx = canvas.getContext('2d');
 
 // UI Elements
 const hud = document.getElementById('hud');
+const beamControls = document.getElementById('beam-controls');
+const btnLeft = document.getElementById('btn-left');
+const btnRight = document.getElementById('btn-right');
 const startScreen = document.getElementById('start-screen');
 const gameoverScreen = document.getElementById('gameover-screen');
 const startBtn = document.getElementById('start-btn');
@@ -154,6 +157,7 @@ function resetGame() {
   state.windLines = [];
 
   hud.classList.remove('hidden');
+  beamControls.classList.remove('hidden');
   startScreen.classList.add('hidden');
   gameoverScreen.classList.add('hidden');
 }
@@ -192,6 +196,7 @@ function triggerGameOver() {
 
   setTimeout(() => {
     hud.classList.add('hidden');
+    beamControls.classList.add('hidden');
     gameoverScreen.classList.remove('hidden');
   }, 900);
 }
@@ -228,7 +233,23 @@ window.addEventListener('pointermove', (e) => {
 
 window.addEventListener('pointerup', () => {
   state.pointerDown = false;
+  state.leftPressed = false;
+  state.rightPressed = false;
 });
+
+function bindBeamButton(btn, side) {
+  btn.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    if (side === 'left') state.leftPressed = true;
+    else state.rightPressed = true;
+  });
+  btn.addEventListener('pointerleave', () => {
+    if (side === 'left') state.leftPressed = false;
+    else state.rightPressed = false;
+  });
+}
+bindBeamButton(btnLeft, 'left');
+bindBeamButton(btnRight, 'right');
 
 function activateGyro() {
   if (state.gyroCooldown <= 0) {

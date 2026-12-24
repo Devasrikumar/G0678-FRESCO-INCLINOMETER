@@ -105,6 +105,18 @@ canvas {
   margin-top: 2px;
 }
 
+.hud-timer {
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  color: var(--gold-light);
+  margin-top: 4px;
+}
+
+.hud-timer.urgent {
+  color: #ff4d6d;
+  font-weight: bold;
+}
+
 .tilt-bar-bg, .gyro-bar-bg {
   width: 100%;
   height: 6px;

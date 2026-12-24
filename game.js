@@ -19,6 +19,7 @@ const tiltBar = document.getElementById('tilt-bar');
 const tierDisplay = document.getElementById('tier-display');
 const scoreDisplay = document.getElementById('score-display');
 const multDisplay = document.getElementById('mult-display');
+const plasterTimerEl = document.getElementById('plaster-timer');
 const gyroBar = document.getElementById('gyro-bar');
 const bestScoreStart = document.getElementById('best-score-start');
 const bestScoreEnd = document.getElementById('best-score-end');
@@ -353,11 +354,12 @@ function update(dt) {
   }
   const tier = TIERS[state.tierIndex];
 
-  // Drying Lime Plaster Challenge
+  // Drying Lime Plaster Challenge (faster countdown in higher tiers)
   state.dryingSwitchTimer -= dt;
   if (state.dryingSwitchTimer <= 0) {
     state.dryingSection = (state.dryingSection + 1) % 3;
-    state.dryingSwitchTimer = 6.5 + Math.random() * 2.5;
+    const baseTime = Math.max(3.2, 7.5 - state.tierIndex * 1.1);
+    state.dryingSwitchTimer = baseTime + Math.random() * 1.2;
   }
   for (let i = 0; i < 3; i++) {
     if (i === state.dryingSection) {
@@ -548,6 +550,9 @@ function update(dt) {
   tierDisplay.textContent = tier.name;
   scoreDisplay.textContent = Math.floor(state.score);
   multDisplay.textContent = `×${mult.toFixed(1)}`;
+  const sectionNames = ['LEFT', 'CENTER', 'RIGHT'];
+  plasterTimerEl.textContent = `PLASTER [${sectionNames[state.dryingSection]}]: ${Math.max(0, state.dryingSwitchTimer).toFixed(1)}s`;
+  plasterTimerEl.classList.toggle('urgent', state.dryingSwitchTimer < 2.2);
   gyroBar.style.width = `${((state.gyroMaxCooldown - state.gyroCooldown) / state.gyroMaxCooldown) * 100}%`;
 
   // Check Tip-Over

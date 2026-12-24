@@ -58,7 +58,7 @@ function playTone(freq, duration, type = 'sine', vol = 0.1) {
 const TIERS = [
   { name: 'LEVEL 1: GUIDED TRAINING', minScore: 0, gustStrength: 0.08, dustRate: 0.002 },
   { name: 'LEVEL 2: MULTI-NODE CHALLENGE', minScore: 500, gustStrength: 0.35, dustRate: 0.014 },
-  { name: 'TIER III: THE LANTERN', minScore: 1500, gustStrength: 0.50, dustRate: 0.022 },
+  { name: 'LEVEL 3: STEEP SWITCHBACKS', minScore: 1500, gustStrength: 0.50, dustRate: 0.022 },
   { name: 'TIER IV: THE OCULUS', minScore: 3000, gustStrength: 0.68, dustRate: 0.032 },
 ];
 
@@ -486,7 +486,10 @@ function update(dt) {
       { label: '2kg', weight: 0.85, size: 13, color: '#adb5bd' }, // Medium Marble
       { label: '3kg', weight: 1.35, size: 16, color: '#cd7f32' }, // Heavy Bronze
     ];
-    const type = loadTypes[Math.floor(Math.random() * loadTypes.length)];
+    const type =
+      state.tierIndex >= 2
+        ? loadTypes[Math.random() < 0.35 ? 1 : 2] // Heavier loads in Level 3+
+        : loadTypes[Math.floor(Math.random() * loadTypes.length)];
     const offset = (Math.random() > 0.5 ? 1 : -1) * (0.28 + Math.random() * 0.45);
     state.loads.push({
       ...type,
@@ -805,7 +808,7 @@ function drawBackground() {
 function drawScaffoldAndCrystal() {
   const cx = canvas.width / 2;
   const cy = canvas.height * 0.65;
-  const beamLen = 300;
+  const beamLen = state.tierIndex >= 3 ? 230 : state.tierIndex >= 2 ? 245 : 300;
 
   // Suspension Ropes from Dome
   ctx.save();

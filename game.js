@@ -1,0 +1,577 @@
+// Fresco Inclinometer - Renaissance Space Balancing Game
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// UI Elements
+const hud = document.getElementById('hud');
+const startScreen = document.getElementById('start-screen');
+const gameoverScreen = document.getElementById('gameover-screen');
+const startBtn = document.getElementById('start-btn');
+const restartBtn = document.getElementById('restart-btn');
+const muteBtn = document.getElementById('mute-btn');
+
+const tiltDisplay = document.getElementById('tilt-display');
+const tiltBar = document.getElementById('tilt-bar');
+const tierDisplay = document.getElementById('tier-display');
+const scoreDisplay = document.getElementById('score-display');
+const multDisplay = document.getElementById('mult-display');
+const gyroBar = document.getElementById('gyro-bar');
+const bestScoreStart = document.getElementById('best-score-start');
+const bestScoreEnd = document.getElementById('best-score-end');
+const finalScoreEl = document.getElementById('final-score');
+const finalTimeEl = document.getElementById('final-time');
+
+// Audio Context (synthesized Web Audio)
+let audioCtx = null;
+let isMuted = false;
+
+function initAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+}
+
+function playTone(freq, duration, type = 'sine', vol = 0.1) {
+  if (isMuted || !audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+  gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + duration);
+}
+
+// Game State
+const TIERS = [
+  { name: 'TIER I: THE NAVE', minScore: 0, gustStrength: 0.22, dustRate: 0.008 },
+  { name: 'TIER II: THE DRUM', minScore: 500, gustStrength: 0.35, dustRate: 0.014 },
+  { name: 'TIER III: THE LANTERN', minScore: 1500, gustStrength: 0.50, dustRate: 0.022 },
+  { name: 'TIER IV: THE OCULUS', minScore: 3000, gustStrength: 0.68, dustRate: 0.032 },
+];
+
+const MAX_TILT_RAD = (38 * Math.PI) / 180; // 38 degrees tipping point
+
+let state = {
+  running: false,
+  score: 0,
+  bestScore: parseInt(localStorage.getItem('fresco_best') || '0', 10),
+  elapsed: 0,
+  tierIndex: 0,
+
+  // Scaffold / Inclinometer physics
+  beamAngle: 0,
+  beamVel: 0,
+
+  // Crystal physics (angle relative to vertical, and lateral slide)
+  crystalAngle: 0,
+  crystalVel: 0,
+  crystalOffset: 0, // lateral offset along beam (-1 to 1)
+  crystalOffsetVel: 0,
+
+  // Controls
+  leftPressed: false,
+  rightPressed: false,
+
+  // Gyro Stabilizer
+  gyroCooldown: 0,
+  gyroMaxCooldown: 6.0,
+  gyroActiveTimer: 0,
+
+  // Cosmic Gusts
+  gustForce: 0,
+  gustTimer: 3.0,
+  gustDuration: 0,
+
+  // Particles
+  stars: [],
+  dusts: [],
+  shards: [],
+  windLines: [],
+};
+
+bestScoreStart.textContent = state.bestScore;
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  initStars();
+}
+window.addEventListener('resize', resize);
+
+function initStars() {
+  state.stars = [];
+  const count = Math.floor((canvas.width * canvas.height) / 4500);
+  for (let i = 0; i < count; i++) {
+    state.stars.push({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      r: Math.random() * 1.6 + 0.4,
+      alpha: Math.random() * 0.8 + 0.2,
+      twinkle: Math.random() * 0.02 + 0.005,
+    });
+  }
+}
+
+function resetGame() {
+  state.running = true;
+  state.score = 0;
+  state.elapsed = 0;
+  state.tierIndex = 0;
+
+  state.beamAngle = 0;
+  state.beamVel = 0;
+  state.crystalAngle = (Math.random() - 0.5) * 0.05;
+  state.crystalVel = 0;
+  state.crystalOffset = 0;
+  state.crystalOffsetVel = 0;
+
+  state.gyroCooldown = 0;
+  state.gyroActiveTimer = 0;
+  state.gustForce = 0;
+  state.gustTimer = 3.5;
+  state.gustDuration = 0;
+
+  state.dusts = [];
+  state.shards = [];
+  state.windLines = [];
+
+  hud.classList.remove('hidden');
+  startScreen.classList.add('hidden');
+  gameoverScreen.classList.add('hidden');
+}
+
+function triggerGameOver() {
+  state.running = false;
+  playTone(180, 0.5, 'sawtooth', 0.15);
+  playTone(110, 0.7, 'triangle', 0.15);
+
+  // Spawn shatter shards
+  const cx = canvas.width / 2;
+  const cy = canvas.height * 0.62;
+  for (let i = 0; i < 24; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = Math.random() * 220 + 60;
+    state.shards.push({
+      x: cx + Math.sin(state.beamAngle) * 40,
+      y: cy - 60,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 80,
+      size: Math.random() * 10 + 4,
+      rot: Math.random() * Math.PI,
+      vrot: (Math.random() - 0.5) * 8,
+      alpha: 1,
+    });
+  }
+
+  if (Math.floor(state.score) > state.bestScore) {
+    state.bestScore = Math.floor(state.score);
+    localStorage.setItem('fresco_best', state.bestScore);
+  }
+
+  finalScoreEl.textContent = Math.floor(state.score);
+  bestScoreEnd.textContent = state.bestScore;
+  finalTimeEl.textContent = `${state.elapsed.toFixed(1)}s`;
+
+  setTimeout(() => {
+    hud.classList.add('hidden');
+    gameoverScreen.classList.remove('hidden');
+  }, 900);
+}
+
+// Input Handling
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') state.leftPressed = true;
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') state.rightPressed = true;
+  if (e.code === 'Space' && state.running) {
+    e.preventDefault();
+    activateGyro();
+  }
+  if (e.code === 'KeyM') {
+    toggleMute();
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') state.leftPressed = false;
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') state.rightPressed = false;
+});
+
+function activateGyro() {
+  if (state.gyroCooldown <= 0) {
+    state.gyroActiveTimer = 0.85;
+    state.gyroCooldown = state.gyroMaxCooldown;
+    playTone(523.25, 0.25, 'sine', 0.12);
+    playTone(783.99, 0.35, 'triangle', 0.08);
+  }
+}
+
+function toggleMute() {
+  isMuted = !isMuted;
+  muteBtn.textContent = isMuted ? '🔇' : '🔊';
+}
+
+muteBtn.addEventListener('click', toggleMute);
+startBtn.addEventListener('click', () => {
+  initAudio();
+  resetGame();
+});
+restartBtn.addEventListener('click', () => {
+  initAudio();
+  resetGame();
+});
+
+// Physics & Update
+let lastTime = performance.now();
+
+function update(dt) {
+  // Update stars
+  for (const s of state.stars) {
+    s.alpha += s.twinkle;
+    if (s.alpha > 1 || s.alpha < 0.2) s.twinkle *= -1;
+  }
+
+  // Update shatter shards even after game over
+  for (let i = state.shards.length - 1; i >= 0; i--) {
+    const sh = state.shards[i];
+    sh.x += sh.vx * dt;
+    sh.y += sh.vy * dt;
+    sh.vy += 260 * dt;
+    sh.rot += sh.vrot * dt;
+    sh.alpha -= 0.6 * dt;
+    if (sh.alpha <= 0) state.shards.splice(i, 1);
+  }
+
+  if (!state.running) return;
+
+  state.elapsed += dt;
+
+  // Tier progression
+  for (let i = TIERS.length - 1; i >= 0; i--) {
+    if (state.score >= TIERS[i].minScore) {
+      if (state.tierIndex !== i) {
+        state.tierIndex = i;
+        playTone(659.25, 0.3, 'sine', 0.1);
+      }
+      break;
+    }
+  }
+  const tier = TIERS[state.tierIndex];
+
+  // Player Torque on Beam
+  const torque = 2.6;
+  if (state.leftPressed) state.beamVel -= torque * dt;
+  if (state.rightPressed) state.beamVel += torque * dt;
+
+  // Beam damping & spring return
+  state.beamVel *= Math.pow(0.18, dt);
+  state.beamAngle += state.beamVel * dt;
+  state.beamAngle = Math.max(-0.55, Math.min(0.55, state.beamAngle));
+
+  // Gyro Stabilizer
+  if (state.gyroCooldown > 0) {
+    state.gyroCooldown = Math.max(0, state.gyroCooldown - dt);
+  }
+  if (state.gyroActiveTimer > 0) {
+    state.gyroActiveTimer -= dt;
+    state.crystalVel *= Math.pow(0.02, dt);
+    state.crystalAngle *= Math.pow(0.15, dt);
+    state.crystalOffsetVel *= Math.pow(0.05, dt);
+    state.crystalOffset *= Math.pow(0.2, dt);
+  }
+
+  // Cosmic Gusts
+  state.gustTimer -= dt;
+  if (state.gustTimer <= 0) {
+    state.gustDuration = 1.8 + Math.random() * 1.4;
+    state.gustForce = (Math.random() > 0.5 ? 1 : -1) * tier.gustStrength;
+    state.gustTimer = 4.5 + Math.random() * 3.5;
+    playTone(220, 0.4, 'sine', 0.04);
+  }
+
+  let activeGust = 0;
+  if (state.gustDuration > 0) {
+    state.gustDuration -= dt;
+    activeGust = state.gustForce;
+    if (Math.random() < 0.45) {
+      state.windLines.push({
+        x: activeGust > 0 ? -40 : canvas.width + 40,
+        y: canvas.height * (0.25 + Math.random() * 0.5),
+        vx: activeGust * 900,
+        len: 40 + Math.random() * 60,
+        alpha: 0.5,
+      });
+    }
+  }
+
+  for (let i = state.windLines.length - 1; i >= 0; i--) {
+    const w = state.windLines[i];
+    w.x += w.vx * dt;
+    w.alpha -= 0.5 * dt;
+    if (w.alpha <= 0) state.windLines.splice(i, 1);
+  }
+
+  // Stardust Drops
+  if (Math.random() < tier.dustRate) {
+    state.dusts.push({
+      x: canvas.width / 2 + (Math.random() - 0.5) * 260,
+      y: -20,
+      vy: 140 + Math.random() * 100,
+      r: 4 + Math.random() * 4,
+    });
+  }
+
+  const beamY = canvas.height * 0.65;
+  for (let i = state.dusts.length - 1; i >= 0; i--) {
+    const d = state.dusts[i];
+    d.y += d.vy * dt;
+    const dx = d.x - canvas.width / 2;
+    if (d.y >= beamY - 12 && d.y <= beamY + 20 && Math.abs(dx) < 160) {
+      // Nudge crystal based on where stardust hits
+      const impact = (dx / 160) * 0.45;
+      state.crystalVel += impact;
+      playTone(880, 0.08, 'sine', 0.05);
+      state.dusts.splice(i, 1);
+    } else if (d.y > canvas.height + 20) {
+      state.dusts.splice(i, 1);
+    }
+  }
+
+  // Crystal Inverted Pendulum + Beam Coupling Physics
+  const gravityPull = 2.1 * Math.sin(state.crystalAngle);
+  const beamCoupling = -3.4 * Math.sin(state.beamAngle);
+  const offsetTorque = state.crystalOffset * 1.1;
+
+  state.crystalVel += (gravityPull + beamCoupling + activeGust + offsetTorque) * dt;
+  state.crystalVel *= Math.pow(0.65, dt); // subtle air/brass damping
+  state.crystalAngle += state.crystalVel * dt;
+
+  // Lateral slide on cradle
+  state.crystalOffsetVel += Math.sin(state.beamAngle) * 1.6 * dt;
+  state.crystalOffsetVel *= Math.pow(0.15, dt);
+  state.crystalOffset += state.crystalOffsetVel * dt;
+  state.crystalOffset = Math.max(-0.85, Math.min(0.85, state.crystalOffset));
+
+  // Score calculation
+  const tiltRatio = Math.abs(state.crystalAngle) / MAX_TILT_RAD;
+  const mult = tiltRatio < 0.25 ? 2.0 : tiltRatio < 0.55 ? 1.5 : 1.0;
+  state.score += 25 * mult * dt;
+
+  // Update HUD
+  const deg = ((state.crystalAngle * 180) / Math.PI).toFixed(1);
+  tiltDisplay.textContent = `${deg}°`;
+  const pct = Math.min(100, tiltRatio * 100);
+  tiltBar.style.width = `${pct}%`;
+  tiltBar.style.backgroundColor =
+    tiltRatio > 0.72 ? '#e63946' : tiltRatio > 0.45 ? '#f4a261' : '#52b788';
+
+  tierDisplay.textContent = tier.name;
+  scoreDisplay.textContent = Math.floor(state.score);
+  multDisplay.textContent = `×${mult.toFixed(1)}`;
+  gyroBar.style.width = `${((state.gyroMaxCooldown - state.gyroCooldown) / state.gyroMaxCooldown) * 100}%`;
+
+  // Check Tip-Over
+  if (Math.abs(state.crystalAngle) >= MAX_TILT_RAD) {
+    triggerGameOver();
+  }
+}
+
+// Rendering
+function drawBackground() {
+  const w = canvas.width;
+  const h = canvas.height;
+
+  // Deep Space Gradient
+  const grad = ctx.createRadialGradient(w / 2, h * 0.35, 40, w / 2, h * 0.5, Math.max(w, h) * 0.8);
+  grad.addColorStop(0, '#14213d');
+  grad.addColorStop(0.55, '#0b1120');
+  grad.addColorStop(1, '#050811');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Stars
+  for (const s of state.stars) {
+    ctx.fillStyle = `rgba(243, 229, 171, ${s.alpha})`;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Renaissance Dome Arches (Foreground Frame)
+  ctx.save();
+  ctx.strokeStyle = 'rgba(212, 175, 55, 0.25)';
+  ctx.lineWidth = 3;
+
+  // Outer Dome Arch
+  ctx.beginPath();
+  ctx.arc(w / 2, h * 0.78, Math.min(w, h) * 0.62, Math.PI * 1.08, Math.PI * 1.92);
+  ctx.stroke();
+
+  // Inner Fresco Ribbing
+  ctx.strokeStyle = 'rgba(158, 71, 54, 0.28)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(w / 2, h * 0.78, Math.min(w, h) * 0.54, Math.PI * 1.1, Math.PI * 1.9);
+  ctx.stroke();
+
+  // Oculus Ring at Top
+  ctx.strokeStyle = 'rgba(212, 175, 55, 0.35)';
+  ctx.beginPath();
+  ctx.ellipse(w / 2, h * 0.12, 90, 22, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawScaffoldAndCrystal() {
+  const cx = canvas.width / 2;
+  const cy = canvas.height * 0.65;
+  const beamLen = 300;
+
+  // Suspension Ropes from Dome
+  ctx.save();
+  ctx.strokeStyle = 'rgba(212, 175, 55, 0.4)';
+  ctx.lineWidth = 2;
+  const leftEndX = cx - Math.cos(state.beamAngle) * (beamLen * 0.45);
+  const leftEndY = cy - Math.sin(state.beamAngle) * (beamLen * 0.45);
+  const rightEndX = cx + Math.cos(state.beamAngle) * (beamLen * 0.45);
+  const rightEndY = cy + Math.sin(state.beamAngle) * (beamLen * 0.45);
+
+  ctx.beginPath();
+  ctx.moveTo(cx - 120, canvas.height * 0.12);
+  ctx.lineTo(leftEndX, leftEndY);
+  ctx.moveTo(cx + 120, canvas.height * 0.12);
+  ctx.lineTo(rightEndX, rightEndY);
+  ctx.stroke();
+  ctx.restore();
+
+  // Inclinometer Beam
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(state.beamAngle);
+
+  // Wooden/Brass Scaffold Plank
+  const plankGrad = ctx.createLinearGradient(0, -10, 0, 14);
+  plankGrad.addColorStop(0, '#d4af37');
+  plankGrad.addColorStop(0.3, '#6b3e26');
+  plankGrad.addColorStop(1, '#3d2214');
+  ctx.fillStyle = plankGrad;
+  ctx.strokeStyle = '#f3e5ab';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(-beamLen / 2, -10, beamLen, 20, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  // Inclinometer Protractor Arc under beam
+  ctx.strokeStyle = 'rgba(212, 175, 55, 0.6)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 10, 48, 0, Math.PI);
+  ctx.stroke();
+
+  // Crystal Cradle & Crystal
+  const crystalX = state.crystalOffset * 110;
+  ctx.translate(crystalX, -10);
+  ctx.rotate(state.crystalAngle);
+
+  // Gyro Aura if active
+  if (state.gyroActiveTimer > 0) {
+    ctx.strokeStyle = `rgba(76, 201, 240, ${state.gyroActiveTimer})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, -45, 55, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Crystal Glow based on tilt danger
+  const tiltRatio = Math.abs(state.crystalAngle) / MAX_TILT_RAD;
+  const crystalColor =
+    tiltRatio > 0.72 ? '#ff4d6d' : tiltRatio > 0.45 ? '#ffb703' : '#4cc9f0';
+
+  ctx.shadowColor = crystalColor;
+  ctx.shadowBlur = 22;
+
+  // Faceted Crystal Shape
+  ctx.fillStyle = crystalColor;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, -92); // top tip
+  ctx.lineTo(24, -52);
+  ctx.lineTo(16, -6);
+  ctx.lineTo(-16, -6);
+  ctx.lineTo(-24, -52);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Inner facet highlight
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+  ctx.beginPath();
+  ctx.moveTo(0, -92);
+  ctx.lineTo(8, -50);
+  ctx.lineTo(0, -6);
+  ctx.lineTo(-10, -50);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawParticles() {
+  // Stardust
+  ctx.fillStyle = '#f3e5ab';
+  for (const d of state.dusts) {
+    ctx.beginPath();
+    ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Wind Lines
+  for (const w of state.windLines) {
+    ctx.strokeStyle = `rgba(144, 224, 239, ${w.alpha})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(w.x, w.y);
+    ctx.lineTo(w.x + w.len, w.y);
+    ctx.stroke();
+  }
+
+  // Shatter Shards
+  for (const sh of state.shards) {
+    ctx.save();
+    ctx.translate(sh.x, sh.y);
+    ctx.rotate(sh.rot);
+    ctx.fillStyle = `rgba(255, 77, 109, ${sh.alpha})`;
+    ctx.beginPath();
+    ctx.moveTo(0, -sh.size);
+    ctx.lineTo(sh.size * 0.7, sh.size * 0.6);
+    ctx.lineTo(-sh.size * 0.7, sh.size * 0.6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  update(dt);
+  drawBackground();
+  drawScaffoldAndCrystal();
+  drawParticles();
+
+  requestAnimationFrame(loop);
+}
+
+resize();
+requestAnimationFrame(loop);

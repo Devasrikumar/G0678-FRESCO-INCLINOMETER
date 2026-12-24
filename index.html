@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fresco Inclinometer — Renaissance Space Balancing</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-panel hud-left">
+        <div class="hud-label">STABILITY</div>
+        <div class="hud-value" id="tilt-display">0.0°</div>
+        <div class="tilt-bar-bg">
+          <div class="tilt-bar-fill" id="tilt-bar"></div>
+        </div>
+      </div>
+
+      <div class="hud-panel hud-center">
+        <div class="hud-tier" id="tier-display">TIER I: THE NAVE</div>
+        <div class="hud-score" id="score-display">0</div>
+        <div class="hud-mult" id="mult-display">×1.0</div>
+      </div>
+
+      <div class="hud-panel hud-right">
+        <div class="hud-label">GYRO PULSE [SPACE]</div>
+        <div class="gyro-bar-bg">
+          <div class="gyro-bar-fill" id="gyro-bar"></div>
+        </div>
+        <button id="mute-btn" title="Toggle Sound">🔊</button>
+      </div>
+    </div>
+
+    <!-- Start Screen -->
+    <div id="start-screen" class="overlay">
+      <div class="card">
+        <div class="ornament">✦ ❖ ✦</div>
+        <h1>FRESCO INCLINOMETER</h1>
+        <p class="subtitle">Renaissance Dome Scaffolds in Deep Space</p>
+        <p class="desc">
+          Balance the fragile <strong>Celestial Crystal</strong> atop the suspended
+          brass inclinometer. Counteract solar gusts and falling stardust without
+          tipping past the critical angle.
+        </p>
+        <div class="controls-grid">
+          <div><kbd>A</kbd> / <kbd>←</kbd> Tilt Left</div>
+          <div><kbd>D</kbd> / <kbd>→</kbd> Tilt Right</div>
+          <div><kbd>SPACE</kbd> Gyro Stabilizer</div>
+          <div><kbd>M</kbd> Mute Audio</div>
+        </div>
+        <div class="high-score-line">Best Score: <span id="best-score-start">0</span></div>
+        <button id="start-btn" class="primary-btn">ASCEND THE SCAFFOLD</button>
+      </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="gameover-screen" class="overlay hidden">
+      <div class="card">
+        <div class="ornament">✦ ❖ ✦</div>
+        <h2 id="gameover-title">CRYSTAL SHATTERED</h2>
+        <p class="subtitle" id="gameover-reason">The payload tipped beyond recovery.</p>
+        <div class="stats-row">
+          <div class="stat-box">
+            <div class="stat-label">FINAL SCORE</div>
+            <div class="stat-val" id="final-score">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">BEST SCORE</div>
+            <div class="stat-val" id="best-score-end">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">TIME BALANCED</div>
+            <div class="stat-val" id="final-time">0s</div>
+          </div>
+        </div>
+        <button id="restart-btn" class="primary-btn">TRY AGAIN</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

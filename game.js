@@ -691,6 +691,16 @@ function drawScaffoldAndCrystal() {
   ctx.fill();
   ctx.restore();
 
+  // Brass End-Stop Bumpers on the Beam
+  ctx.fillStyle = '#d4af37';
+  ctx.strokeStyle = '#f3e5ab';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.roundRect(-beamLen / 2 - 4, -22, 10, 24, 3);
+  ctx.roundRect(beamLen / 2 - 6, -22, 10, 24, 3);
+  ctx.fill();
+  ctx.stroke();
+
   // Crystal Cradle & Crystal
   const crystalX = state.crystalOffset * 110;
   ctx.translate(crystalX, -10);
@@ -737,6 +747,23 @@ function drawScaffoldAndCrystal() {
   ctx.lineTo(-10, -50);
   ctx.closePath();
   ctx.fill();
+
+  // Fragility Crack Lines when nearing tipping point
+  if (tiltRatio > 0.55) {
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-4, -70);
+    ctx.lineTo(6, -54);
+    ctx.lineTo(-2, -38);
+    if (tiltRatio > 0.75) {
+      ctx.moveTo(6, -54);
+      ctx.lineTo(14, -46);
+      ctx.moveTo(-2, -38);
+      ctx.lineTo(-11, -26);
+    }
+    ctx.stroke();
+  }
 
   ctx.restore();
 }

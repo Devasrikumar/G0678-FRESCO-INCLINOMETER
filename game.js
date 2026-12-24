@@ -79,6 +79,8 @@ let state = {
   // Controls
   leftPressed: false,
   rightPressed: false,
+  pointerDown: false,
+  pointerX: 0,
 
   // Gyro Stabilizer
   gyroCooldown: 0,
@@ -204,6 +206,22 @@ window.addEventListener('keyup', (e) => {
   if (e.code === 'ArrowRight' || e.code === 'KeyD') state.rightPressed = false;
 });
 
+canvas.addEventListener('pointerdown', (e) => {
+  if (!state.running) return;
+  state.pointerDown = true;
+  state.pointerX = e.clientX;
+});
+
+window.addEventListener('pointermove', (e) => {
+  if (state.pointerDown) {
+    state.pointerX = e.clientX;
+  }
+});
+
+window.addEventListener('pointerup', () => {
+  state.pointerDown = false;
+});
+
 function activateGyro() {
   if (state.gyroCooldown <= 0) {
     state.gyroActiveTimer = 0.85;
@@ -265,10 +283,15 @@ function update(dt) {
   }
   const tier = TIERS[state.tierIndex];
 
-  // Player Torque on Beam
+  // Player Torque on Beam (Keyboard + Mouse/Pointer)
   const torque = 2.6;
   if (state.leftPressed) state.beamVel -= torque * dt;
   if (state.rightPressed) state.beamVel += torque * dt;
+  if (state.pointerDown) {
+    const normX = (state.pointerX - canvas.width / 2) / (canvas.width * 0.35);
+    const clamped = Math.max(-1, Math.min(1, normX));
+    state.beamVel += clamped * torque * 1.15 * dt;
+  }
 
   // Beam damping & spring return
   state.beamVel *= Math.pow(0.18, dt);

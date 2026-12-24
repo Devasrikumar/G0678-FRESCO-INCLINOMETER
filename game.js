@@ -608,10 +608,11 @@ function drawScaffoldAndCrystal() {
   ctx.translate(cx, cy);
   ctx.rotate(state.beamAngle);
 
-  // Wooden/Brass Scaffold Plank
+  // Plaster-Mosaic Inclinometer Beam
   const plankGrad = ctx.createLinearGradient(0, -10, 0, 14);
   plankGrad.addColorStop(0, '#d4af37');
-  plankGrad.addColorStop(0.3, '#6b3e26');
+  plankGrad.addColorStop(0.25, '#8c5338');
+  plankGrad.addColorStop(0.75, '#59331f');
   plankGrad.addColorStop(1, '#3d2214');
   ctx.fillStyle = plankGrad;
   ctx.strokeStyle = '#f3e5ab';
@@ -621,12 +622,53 @@ function drawScaffoldAndCrystal() {
   ctx.fill();
   ctx.stroke();
 
-  // Inclinometer Protractor Arc under beam
-  ctx.strokeStyle = 'rgba(212, 175, 55, 0.6)';
+  // Plaster Mosaic Inlay Tiles along the beam
+  for (let mx = -beamLen / 2 + 18; mx <= beamLen / 2 - 18; mx += 22) {
+    const isCenter = Math.abs(mx) < 28;
+    ctx.fillStyle = isCenter ? 'rgba(82, 183, 136, 0.85)' : (Math.abs(mx) % 44 < 22 ? 'rgba(245, 235, 214, 0.7)' : 'rgba(158, 71, 54, 0.8)');
+    ctx.beginPath();
+    ctx.moveTo(mx, -6);
+    ctx.lineTo(mx + 6, 0);
+    ctx.lineTo(mx, 6);
+    ctx.lineTo(mx - 6, 0);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Inclinometer Protractor Arc & Degree Ticks under beam
+  ctx.strokeStyle = 'rgba(212, 175, 55, 0.7)';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.arc(0, 10, 48, 0, Math.PI);
+  ctx.arc(0, 10, 50, 0, Math.PI);
   ctx.stroke();
+
+  for (let d = -3; d <= 3; d++) {
+    const ang = Math.PI / 2 + d * 0.25;
+    const r1 = d === 0 ? 38 : 43;
+    const r2 = 50;
+    ctx.strokeStyle = d === 0 ? '#52b788' : 'rgba(243, 229, 171, 0.65)';
+    ctx.lineWidth = d === 0 ? 2.5 : 1.2;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(ang) * r1, 10 + Math.sin(ang) * r1);
+    ctx.lineTo(Math.cos(ang) * r2, 10 + Math.sin(ang) * r2);
+    ctx.stroke();
+  }
+
+  // Gravity Plumb-Bob Pointer (stays vertical in world space)
+  ctx.save();
+  ctx.translate(0, 10);
+  ctx.rotate(-state.beamAngle);
+  ctx.strokeStyle = '#f3e5ab';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(0, 44);
+  ctx.stroke();
+  ctx.fillStyle = '#d4af37';
+  ctx.beginPath();
+  ctx.arc(0, 44, 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 
   // Crystal Cradle & Crystal
   const crystalX = state.crystalOffset * 110;

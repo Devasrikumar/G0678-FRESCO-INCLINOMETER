@@ -16,6 +16,7 @@ const muteBtn = document.getElementById('mute-btn');
 
 const tiltDisplay = document.getElementById('tilt-display');
 const tiltBar = document.getElementById('tilt-bar');
+const balanceStatus = document.getElementById('balance-status');
 const tierDisplay = document.getElementById('tier-display');
 const scoreDisplay = document.getElementById('score-display');
 const multDisplay = document.getElementById('mult-display');
@@ -546,6 +547,16 @@ function update(dt) {
   tiltBar.style.width = `${pct}%`;
   tiltBar.style.backgroundColor =
     tiltRatio > 0.72 ? '#e63946' : tiltRatio > 0.45 ? '#f4a261' : '#52b788';
+  if (tiltRatio > 0.72) {
+    balanceStatus.textContent = 'UNSTABLE!';
+    balanceStatus.className = 'status-badge unstable';
+  } else if (tiltRatio > 0.45) {
+    balanceStatus.textContent = 'CAUTION';
+    balanceStatus.className = 'status-badge caution';
+  } else {
+    balanceStatus.textContent = 'STABLE';
+    balanceStatus.className = 'status-badge stable';
+  }
 
   tierDisplay.textContent = tier.name;
   scoreDisplay.textContent = Math.floor(state.score);

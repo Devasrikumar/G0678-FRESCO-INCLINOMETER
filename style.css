@@ -77,6 +77,33 @@ canvas {
   letter-spacing: 2px;
   color: var(--gold);
   margin-bottom: 4px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.status-badge {
+  font-size: 9px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  letter-spacing: 1px;
+  font-weight: bold;
+}
+
+.status-badge.stable {
+  background: rgba(82, 183, 136, 0.25);
+  color: #52b788;
+}
+
+.status-badge.caution {
+  background: rgba(244, 162, 97, 0.25);
+  color: #f4a261;
+}
+
+.status-badge.unstable {
+  background: rgba(230, 57, 70, 0.35);
+  color: #ff4d6d;
 }
 
 .hud-value {
